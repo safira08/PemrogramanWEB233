@@ -19,4 +19,13 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+
+        // Kustomisasi pesan 404 agar rapi dalam format JSON
+        $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\NotFoundHttpException $e, Request $request) {
+            if ($request->is('api/*') || $request->expectsJson()) {
+                return response()->json([
+                    'message' => 'Data tidak ditemukan atau ID yang diminta tidak valid dalam sistem FlipPlay.'
+                ], 404);
+            }
+        });
     })->create();
