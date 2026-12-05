@@ -5,37 +5,47 @@ namespace Database\Seeders;
 use App\Models\Media;
 use App\Models\User;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\Hash;
 
 /**
  * Class DatabaseSeeder
- * 
- * Seeder untuk mengisi data awal (dummy data) FlipPlay resmi ke dalam database.
- * Menggunakan 4 jenis media resmi FlipPlay: anime, drama, manga, dan light novel.
- * Dijalankan dengan perintah: `php artisan migrate:fresh --seed`
+ *
+ * Seeder utama FlipPlay untuk mengisi data awal yang sesuai tema FlipPlay:
+ * 1. Akun Creator resmi (via CreatorSeeder) untuk mengakses Creator Studio.
+ * 2. Akun Pengguna biasa (role default 'user') untuk mengoleksi media.
+ * 3. Katalog 4 jenis media resmi FlipPlay: anime, drama, manga, light novel.
+ * 4. Relasi pivot 'media_user' (koleksi media milik pengguna).
+ *
+ * Jalankan dengan: `php artisan migrate:fresh --seed`
  */
 class DatabaseSeeder extends Seeder
 {
     /**
-     * Jalankan proses seeding database.
+     * Jalankan proses seeding database FlipPlay.
      */
     public function run(): void
     {
-        // 1. Buat Contoh Akun Pengguna FlipPlay
+        // 1. Jalankan CreatorSeeder untuk membuat akun role 'creator'
+        $this->call(CreatorSeeder::class);
+
+        $officialCreator = User::where('email', 'creator@flipplay.test')->firstOrFail();
+        $studioPartner = User::where('email', 'studio@flipplay.test')->firstOrFail();
+
+        // 2. Buat Contoh Akun Pengguna Biasa (role otomatis default = 'user')
         $user1 = User::create([
             'name' => 'Ahmad Fauzi',
             'email' => 'ahmad@flipplay.test',
-            'password' => Hash::make('password123'),
+            'password' => 'password123',
         ]);
 
         $user2 = User::create([
             'name' => 'Siti Nurhaliza',
             'email' => 'siti@flipplay.test',
-            'password' => Hash::make('password123'),
+            'password' => 'password123',
         ]);
 
-        // 2. Buat Contoh Katalog Media Resmi FlipPlay (Anime, Drama, Manga, Light Novel)
+        // 3. Buat Contoh Katalog Media Resmi FlipPlay (Anime, Drama, Manga, Light Novel)
         $media1 = Media::create([
+            'creator_id' => $officialCreator->id,
             'title' => 'Attack on Titan',
             'type' => 'anime',
             'genre' => 'Action / Dark Fantasy',
@@ -45,6 +55,7 @@ class DatabaseSeeder extends Seeder
         ]);
 
         $media2 = Media::create([
+            'creator_id' => $officialCreator->id,
             'title' => 'Moving',
             'type' => 'drama',
             'genre' => 'Sci-Fi / Action',
@@ -54,6 +65,7 @@ class DatabaseSeeder extends Seeder
         ]);
 
         $media3 = Media::create([
+            'creator_id' => $studioPartner->id,
             'title' => 'One Piece',
             'type' => 'manga',
             'genre' => 'Adventure / Fantasy',
@@ -63,6 +75,7 @@ class DatabaseSeeder extends Seeder
         ]);
 
         $media4 = Media::create([
+            'creator_id' => $studioPartner->id,
             'title' => 'Solo Leveling',
             'type' => 'light novel',
             'genre' => 'Action / Fantasy',
@@ -71,8 +84,8 @@ class DatabaseSeeder extends Seeder
             'description' => 'Perjalanan Sung Jin-Woo dari hunter terlemah menjadi hunter terkuat di dunia melalui sistem quest misterius.',
         ]);
 
-        // 3. Hubungkan data relasi Many-to-Many ke tabel pivot 'media_user' (Koleksi Pengguna)
-        // User 1 (Ahmad Fauzi) mengoleksi Attack on Titan dan One Piece
+        // 4. Hubungkan data relasi Many-to-Many ke tabel pivot 'media_user' (Koleksi Pengguna)
+        // Ahmad Fauzi (user biasa) mengoleksi Attack on Titan dan One Piece
         $user1->media()->attach($media1->id, [
             'notes' => 'Anime favorit dengan plot twist terbaik',
             'created_at' => now(),
@@ -84,7 +97,7 @@ class DatabaseSeeder extends Seeder
             'updated_at' => now(),
         ]);
 
-        // User 2 (Siti Nurhaliza) mengoleksi Moving dan Solo Leveling
+        // Siti Nurhaliza (user biasa) mengoleksi Moving dan Solo Leveling
         $user2->media()->attach($media2->id, [
             'notes' => 'Drama korea action terbaik tahun 2023',
             'created_at' => now(),

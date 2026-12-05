@@ -1,100 +1,82 @@
-# FlipPlay REST API — Modul 4 (Laravel)
+# FlipPlay REST API — Modul 4 & Modul 5 (Laravel)
 
-Proyek ini adalah implementasi **REST API FlipPlay** menggunakan **Laravel**, melanjutkan simulasi OOP dari Modul 3. Proyek ini menghubungkan logika bisnis ke database MySQL (melalui Laragon) dan mengeksposnya sebagai endpoint RESTful API lengkap dengan **Eloquent Relationship (Many-to-Many)**, **Migrations**, **Controllers**, **Form Request Validation**, dan **API Resource Response**.
-
-Sistem mengelola 4 jenis media resmi FlipPlay:
-1. **anime**
-2. **drama**
-3. **manga**
-4. **light novel**
+Proyek ini adalah implementasi **REST API FlipPlay** menggunakan **Laravel** (lanjutan dari Demo Modul 4 ke **Demo Modul 5**).  
+Tema katalog resmi FlipPlay mencakup 4 jenis media: **`anime`**, **`drama`**, **`manga`**, dan **`light novel`**.
 
 ---
 
-## 📌 Ketentuan & Fitur yang Diterapkan
+## 📌 Fitur Utama (Modul 4 + Modul 5)
 
-1. **Entitas & Relasi Eloquent**:
-   - `Media`: Representasi media (judul, jenis: `anime|drama|manga|light novel`, genre, tahun rilis, durasi, deskripsi).
-   - `User`: Pengguna sistem FlipPlay.
-   - `Collection` (Pivot Table `media_user`): Relasi `belongsToMany` antara `User` dan `Media` dengan kolom `notes` dan timestamp `added_at`. Mencegah penambahan media yang sama dua kali via compound unique key `(user_id, media_id)`.
-2. **Migrations & Foreign Keys**:
-   - `create_media_table`
-   - `create_media_user_table` dengan foreign key cascade ke `users` dan `media`.
-3. **CRUD Standar Media**:
-   - `GET /api/media` (dengan fitur query search filter berdasarkan judul/genre/tipe).
-   - `POST /api/media` (tambah media baru dengan validasi).
-   - `GET /api/media/{id}` (detail media beserta daftar pengguna yang mengoleksinya).
-   - `PUT /api/media/{id}` (update data media).
-   - `DELETE /api/media/{id}` (hapus media).
-4. **Form Request Validation**:
-   - `StoreMediaRequest`: Judul wajib diisi, unik (`unique:media,title`), tipe harus `anime|drama|manga|light novel`, dll.
-   - `UpdateMediaRequest`: Validasi update dengan mengecualikan ID media saat ini.
-   - `AddMediaToCollectionRequest`: ID media wajib ada di database.
-5. **API Resource**:
-   - `MediaResource`: Format JSON konsisten, menyertakan relasi `whenLoaded('users')` dan detail pivot.
-   - `UserResource`: Format JSON konsisten untuk profil dan `whenLoaded('media')`.
-6. **Custom Action Relasi Antartabel**:
-   - `GET /api/users/{user}/collections` : Menampilkan koleksi media milik pengguna tertentu.
-   - `POST /api/users/{user}/collections` : Menambahkan media ke koleksi pribadi pengguna (mencegah duplikasi dengan status HTTP 409 Conflict).
-   - `DELETE /api/users/{user}/collections/{media}` : Menghapus media dari koleksi pribadi pengguna.
+1. **Autentikasi JWT (`php-open-source-saver/jwt-auth`)**:
+   - `POST /api/auth/register` — Registrasi akun baru (role otomatis default `'user'`, tidak bisa injeksi `'creator'`).
+   - `POST /api/auth/login` — Login dan mendapatkan Bearer Token JWT.
+   - `GET /api/auth/me` — Melihat profil pengguna yang sedang login.
+   - `POST /api/auth/logout` — Mematikan (blacklist) token JWT sehingga tidak dapat dipakai ulang.
+2. **Middleware & Proteksi Route (`auth:api`)**:
+   - Pemisahan jelas antara **Public Route** dan **Protected Route** menggunakan route group.
+   - Akses ke protected route tanpa token / token tidak valid / token setelah logout ditolak dengan **`401 Unauthorized`**.
+3. **Otorisasi Berbasis Role / RBAC (`CheckRole` -> `role:creator`)**:
+   - Dua role utama: **`user`** (default) dan **`creator`** (dibuat khusus via `CreatorSeeder`).
+   - Akses role `user` ke fitur khusus `creator` ditolak dengan **`403 Forbidden`**.
+4. **Creator Studio (`/api/creator-studio/media`)**:
+   - Area pengelolaan konten (CRUD lengkap `index`, `show`, `store`, `update`, `destroy`) eksklusif untuk role **`creator`**.
+5. **File Storage & Upload Thumbnail**:
+   - Upload gambar `thumbnail` konten (validasi `image`, `mimes:jpg,jpeg,png,webp`, `max:10240` / 10 MB).
+   - Disimpan pada disk **`public`** (`storage/app/public/thumbnails/...`) dan dapat dibuka melalui URL publik (`thumbnail_url`) berkat `php artisan storage:link`.
+6. **Eloquent Many-to-Many & Custom Action (Modul 4)**:
+   - Koleksi pribadi pengguna (`media_user` pivot table) menggunakan `attach()` (cegah duplikat `409 Conflict`) dan `detach()`.
+7. **CORS Configuration**:
+   - Konfigurasi CORS telah dipublish pada `config/cors.php`.
+
+---
+
+## 👤 Akun Default Hasil Seeder
+
+| Role | Nama | Email | Password |
+| :---: | :--- | :--- | :--- |
+| **`creator`** | FlipPlay Official Creator | `creator@flipplay.test` | `password123` |
+| **`creator`** | Sakura Anime Studio | `studio@flipplay.test` | `password123` |
+| **`user`** | Ahmad Fauzi | `ahmad@flipplay.test` | `password123` |
+| **`user`** | Siti Nurhaliza | `siti@flipplay.test` | `password123` |
+
+---
+
+## 🔐 Tabel Hak Akses Endpoint (RBAC)
+
+| Endpoint | Publik (Tanpa Login) | Role `user` | Role `creator` |
+| :--- | :---: | :---: | :---: |
+| `POST /api/auth/register`, `POST /api/auth/login` | ✅ | ✅ | ✅ |
+| `GET /api/media`, `GET /api/media/{media}` | ✅ | ✅ | ✅ |
+| `GET /api/auth/me`, `POST /api/auth/logout` | ❌ (401) | ✅ | ✅ |
+| `GET/POST/DELETE /api/users/{user}/collections` | ❌ (401) | ✅ | ✅ |
+| `GET/POST/PUT/PATCH/DELETE /api/creator-studio/media` | ❌ (401) | ❌ (403) | ✅ |
+| `POST/PUT/PATCH/DELETE /api/media` | ❌ (401) | ❌ (403) | ✅ |
 
 ---
 
 ## 🚀 Panduan Menjalankan Project
 
-### 1. Menyiapkan Database di Laragon (MySQL)
-1. Buka **Laragon** dan klik **Start All**.
-2. Buat database baru bernama **`flipplay_db`** melalui HeidiSQL / phpMyAdmin.
-3. Jalankan migrasi dan isi database dengan contoh data awal resmi FlipPlay (Seeder):
-   ```bash
+1. Nyalakan **Laragon** (`Start All`) agar MySQL aktif.
+2. Jalankan migrasi & seeder bersih:
+   ```powershell
    php artisan migrate:fresh --seed
    ```
-
-### 2. Menjalankan Server Laravel
-```bash
-php artisan serve
-```
-Server akan aktif di: `http://127.0.0.1:8000` (Base API: `http://127.0.0.1:8000/api`)
-
----
-
-## 📋 Data Awal FlipPlay (Seeder)
-
-| ID | Judul | Jenis (`type`) | Genre | Rilis | Durasi |
-| :---: | :--- | :--- | :--- | :---: | :---: |
-| 1 | **Attack on Titan** | `anime` | Action / Dark Fantasy | 2013 | 24 |
-| 2 | **Moving** | `drama` | Sci-Fi / Action | 2023 | 50 |
-| 3 | **One Piece** | `manga` | Adventure / Fantasy | 1997 | 1100 |
-| 4 | **Solo Leveling** | `light novel` | Action / Fantasy | 2016 | 270 |
+3. Pastikan storage symlink aktif:
+   ```powershell
+   php artisan storage:link
+   ```
+4. Jalankan server Laravel:
+   ```powershell
+   php artisan serve
+   ```
 
 ---
 
-## 🧪 Pengujian Menggunakan Postman
+## 🧪 Pengujian Postman & Automated Test
 
-File koleksi Postman yang siap di-import:
-📁 `FlipPlay_API_Postman_Collection.json`
-
-### Skenario Pengujian:
-- **Happy Path**:
-  - `GET /api/media` (200 OK)
-  - `GET /api/media?title=Attack` (200 OK - Filter Index)
-  - `GET /api/media/1` (200 OK - Detail Attack on Titan + kolektor)
-  - `POST /api/media` (201 Created - Tambah Jujutsu Kaisen)
-  - `PUT /api/media/1` (200 OK - Update data media)
-  - `DELETE /api/media/4` (200 OK - Hapus Solo Leveling)
-  - `GET /api/users/1/collections` (200 OK - Lihat koleksi Ahmad)
-  - `POST /api/users/1/collections` (201 Created - Tambah Moving ke koleksi Ahmad)
-  - `DELETE /api/users/1/collections/3` (200 OK - Hapus One Piece dari koleksi Ahmad)
-- **Skenario Gagal (Failure Path)**:
-  - `POST /api/media` judul kosong (`422 Unprocessable Content`)
-  - `POST /api/media` judul duplikat Attack on Titan (`422 Unprocessable Content`)
-  - `POST /api/users/1/collections` media duplikat Attack on Titan (`409 Conflict`)
-  - `DELETE /api/users/1/collections/99` media tidak ada di koleksi (`404 Not Found`)
-
----
-
-## 🧪 Menjalankan Automated Test (PHPUnit)
-
-```bash
-php artisan test --testdox
-```
-*(Seluruh 14 test cases passed 100%)*
+- **Postman Collection Modul 5:** Import file `FlipPlay_API_Modul5_Postman_Collection.json` ke Postman.  
+  *(Token JWT otomatis tersimpan saat Anda klik Send pada request Login User dan Login Creator).*
+- **PHPUnit Automated Test:**
+  ```powershell
+  php artisan test --testdox
+  ```

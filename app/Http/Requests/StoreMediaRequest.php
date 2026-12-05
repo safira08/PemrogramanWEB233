@@ -6,15 +6,20 @@ use Illuminate\Foundation\Http\FormRequest;
 
 /**
  * Class StoreMediaRequest
- * 
- * Form Request untuk memvalidasi input saat menambahkan media baru (POST /api/media).
- * Menjamin integritas data sebelum masuk ke database server.
+ *
+ * Form Request untuk memvalidasi input saat menambahkan konten media baru FlipPlay
+ * melalui Creator Studio (POST /api/creator-studio/media atau POST /api/media).
+ *
+ * Mencakup validasi data katalog FlipPlay dan validasi file upload thumbnail:
+ * - nullable                   : Thumbnail bersifat opsional
+ * - image                      : File wajib berupa gambar
+ * - mimes:jpg,jpeg,png,webp    : Format gambar diperiksa dari isi file (MIME type), bukan sekadar ekstensi
+ * - max:10240                  : Ukuran maksimal 10.240 KB (10 MB)
  */
 class StoreMediaRequest extends FormRequest
 {
     /**
-     * Tentukan apakah request ini diizinkan untuk dieksekusi.
-     * Mengembalikan true agar semua klien yang valid dapat mengakses.
+     * Otorisasi dasar ditangani oleh middleware auth:api dan role:creator pada route.
      */
     public function authorize(): bool
     {
@@ -22,36 +27,40 @@ class StoreMediaRequest extends FormRequest
     }
 
     /**
-     * Aturan validasi data input.
-     * 
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
+     * Aturan validasi data konten dan file upload thumbnail.
+     *
+     * @return array<string, mixed>
      */
     public function rules(): array
     {
         return [
-            // Judul media wajib diisi, berupa string, maksimal 255 karakter, dan tidak boleh duplikat di tabel media
+            // Judul media wajib diisi dan tidak boleh duplikat di katalog FlipPlay
             'title' => ['required', 'string', 'max:255', 'unique:media,title'],
 
             // Jenis media resmi FlipPlay: anime, drama, manga, light novel
             'type' => ['required', 'string', 'in:anime,drama,manga,light novel'],
 
-            // Genre media wajib diisi, maksimal 100 karakter
+            // Genre media wajib diisi
             'genre' => ['required', 'string', 'max:100'],
 
-            // Tahun rilis opsional, jika diisi harus angka tahun antara 1800 - 2100
+            // Tahun rilis opsional (angka tahun)
             'release_year' => ['nullable', 'integer', 'min:1800', 'max:2100'],
 
-            // Durasi opsional dalam satuan menit/episode/chapter, minimal 1
+            // Durasi/jumlah episode/chapter opsional
             'duration' => ['nullable', 'integer', 'min:1'],
 
-            // Deskripsi media bersifat opsional berupa teks
+            // Sinopsis atau deskripsi konten bersifat opsional
             'description' => ['nullable', 'string'],
+
+            // Validasi file upload gambar/thumbnail konten (maksimal 10 MB, format jpg/jpeg/png/webp)
+            'thumbnail' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
         ];
     }
 
     /**
-     * Kustomisasi pesan error validasi dalam bahasa Indonesia yang ramah pengguna.
-     * Menghasilkan respons HTTP 422 Unprocessable Content jika validasi gagal.
+     * Pesan error validasi kustom dalam bahasa Indonesia (menghasilkan HTTP 422).
+     *
+     * @return array<string, string>
      */
     public function messages(): array
     {
@@ -63,6 +72,9 @@ class StoreMediaRequest extends FormRequest
             'genre.required' => 'Genre media wajib diisi.',
             'release_year.integer' => 'Tahun rilis harus berupa angka tahun.',
             'duration.integer' => 'Durasi harus berupa angka bulat.',
+            'thumbnail.image' => 'File thumbnail harus berupa gambar yang valid.',
+            'thumbnail.mimes' => 'Format thumbnail hanya boleh bertipe: jpg, jpeg, png, atau webp.',
+            'thumbnail.max' => 'Ukuran file thumbnail maksimal adalah 10 MB (10240 KB).',
         ];
     }
 }

@@ -7,14 +7,15 @@ use Illuminate\Validation\Rule;
 
 /**
  * Class UpdateMediaRequest
- * 
- * Form Request untuk memvalidasi input saat memperbarui media (PUT/PATCH /api/media/{id}).
- * Menggunakan rule 'sometimes' agar mendukung pembaruan sebagian data (PATCH).
+ *
+ * Form Request untuk memvalidasi pembaruan konten media FlipPlay (PUT/PATCH).
+ * Menggunakan rule 'sometimes' agar mendukung pembaruan sebagian data (PATCH)
+ * serta mendukung penggantian file gambar thumbnail.
  */
 class UpdateMediaRequest extends FormRequest
 {
     /**
-     * Otorisasi request.
+     * Otorisasi ditangani oleh middleware auth:api dan role:creator.
      */
     public function authorize(): bool
     {
@@ -22,18 +23,17 @@ class UpdateMediaRequest extends FormRequest
     }
 
     /**
-     * Aturan validasi data pembaruan media.
-     * 
+     * Aturan validasi pembaruan data konten dan thumbnail.
+     *
      * @return array<string, mixed>
      */
     public function rules(): array
     {
-        // Ambil objek media atau ID media dari parameter route saat ini
+        // Ambil ID media dari parameter route untuk pengecualian rule unique
         $media = $this->route('media');
         $mediaId = is_object($media) ? $media->id : $media;
 
         return [
-            // Rule unique mengecualikan ID media saat ini agar tidak dianggap duplikat terhadap dirinya sendiri
             'title' => [
                 'sometimes',
                 'required',
@@ -41,17 +41,21 @@ class UpdateMediaRequest extends FormRequest
                 'max:255',
                 Rule::unique('media', 'title')->ignore($mediaId),
             ],
-            // Jenis media resmi FlipPlay: anime, drama, manga, light novel
             'type' => ['sometimes', 'required', 'string', 'in:anime,drama,manga,light novel'],
             'genre' => ['sometimes', 'required', 'string', 'max:100'],
             'release_year' => ['nullable', 'integer', 'min:1800', 'max:2100'],
             'duration' => ['nullable', 'integer', 'min:1'],
             'description' => ['nullable', 'string'],
+
+            // Validasi file upload thumbnail saat update (opsional, maksimal 10 MB)
+            'thumbnail' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
         ];
     }
 
     /**
      * Pesan error validasi kustom dalam bahasa Indonesia.
+     *
+     * @return array<string, string>
      */
     public function messages(): array
     {
@@ -62,6 +66,9 @@ class UpdateMediaRequest extends FormRequest
             'genre.required' => 'Genre media wajib diisi.',
             'release_year.integer' => 'Tahun rilis harus berupa angka tahun.',
             'duration.integer' => 'Durasi harus berupa angka bulat.',
+            'thumbnail.image' => 'File thumbnail harus berupa gambar yang valid.',
+            'thumbnail.mimes' => 'Format thumbnail hanya boleh bertipe: jpg, jpeg, png, atau webp.',
+            'thumbnail.max' => 'Ukuran file thumbnail maksimal adalah 10 MB (10240 KB).',
         ];
     }
 }

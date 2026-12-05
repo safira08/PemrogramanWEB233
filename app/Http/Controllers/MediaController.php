@@ -9,74 +9,74 @@ use App\Models\Media;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Class MediaController
- * 
- * Menangani operasi CRUD standar untuk entitas Media:
- * - index   : Menampilkan semua media (dengan query filter pencarian)
- * - store   : Menambahkan media baru (status code 201)
- * - show    : Menampilkan detail satu media beserta relasi pengguna (eager loading)
- * - update  : Memperbarui data media (status code 200)
- * - destroy : Menghapus media dari sistem (status code 200)
+ *
+ * Menangani katalog media publik FlipPlay dan operasi CRUD media:
+ * - index & show : Public route (siapa saja dapat menjelajahi katalog FlipPlay tanpa login)
+ * - store, update, destroy : Protected route khusus role 'creator' (mendukung upload thumbnail)
  */
 class MediaController extends Controller
 {
     /**
-     * Menampilkan daftar seluruh media yang tersedia di FlipPlay.
-     * Mendukung fitur pencarian judul / genre melalui query string (contoh: /api/media?title=Attack atau ?search=One).
-     * 
+     * Menampilkan daftar seluruh katalog media FlipPlay (Public Route).
+     * Mendukung pencarian/filter melalui query string (?search=..., ?title=..., ?type=..., ?genre=...).
+     *
      * HTTP Status: 200 OK
      */
     public function index(Request $request): AnonymousResourceCollection
     {
-        // Inisialisasi query Eloquent
-        $query = Media::query();
+        // Eager load relasi creator agar tidak terjadi N+1 query
+        $query = Media::with('creator');
 
-        // Fitur Query Filter: Pencarian umum berdasarkan kata kunci pada judul, genre, atau deskripsi
+        // Pencarian umum berdasarkan judul, genre, atau deskripsi
         if ($request->filled('search')) {
             $keyword = $request->query('search');
-            $query->where(function ($q) use ($keyword) {
+            $query->where(function ($q) use ($keyword): void {
                 $q->where('title', 'like', "%{$keyword}%")
-                  ->orWhere('genre', 'like', "%{$keyword}%")
-                  ->orWhere('description', 'like', "%{$keyword}%");
+                    ->orWhere('genre', 'like', "%{$keyword}%")
+                    ->orWhere('description', 'like', "%{$keyword}%");
             });
         }
 
-        // Fitur Query Filter spesifik berdasarkan judul
+        // Filter spesifik berdasarkan judul
         if ($request->filled('title')) {
-            $query->where('title', 'like', '%' . $request->query('title') . '%');
+            $query->where('title', 'like', '%'.$request->query('title').'%');
         }
 
-        // Fitur Query Filter berdasarkan jenis media (anime, drama, manga, light novel)
+        // Filter berdasarkan jenis media resmi FlipPlay (anime, drama, manga, light novel)
         if ($request->filled('type')) {
             $query->where('type', $request->query('type'));
         }
 
-        // Fitur Query Filter berdasarkan genre media
+        // Filter berdasarkan genre
         if ($request->filled('genre')) {
-            $query->where('genre', 'like', '%' . $request->query('genre') . '%');
+            $query->where('genre', 'like', '%'.$request->query('genre').'%');
         }
 
-        // Ambil data terbaru dari database
-        $mediaList = $query->latest()->get();
-
-        // Mengembalikan kumpulan data dengan format konsisten dari API Resource
-        return MediaResource::collection($mediaList);
+        return MediaResource::collection($query->latest()->get());
     }
 
     /**
-     * Menambahkan media baru ke dalam sistem FlipPlay.
-     * Menggunakan StoreMediaRequest untuk memastikan data yang dikirim valid.
-     * 
-     * HTTP Status: 201 Created (sesuai best practice RESTful API)
+     * Menambahkan media baru ke katalog FlipPlay beserta upload thumbnail opsional (Khusus role creator).
+     *
+     * HTTP Status: 201 Created
      */
     public function store(StoreMediaRequest $request): JsonResponse
     {
-        // Simpan data media baru yang sudah tervalidasi
-        $media = Media::create($request->validated());
+        $data = Arr::except($request->validated(), ['thumbnail']);
+        $data['creator_id'] = auth('api')->id();
 
-        // Kembalikan response resource dengan status HTTP 201 (Created)
+        if ($request->hasFile('thumbnail')) {
+            $data['thumbnail_path'] = $request->file('thumbnail')->store('thumbnails', 'public');
+        }
+
+        $media = Media::create($data);
+        $media->load('creator');
+
         return (new MediaResource($media))
             ->additional(['message' => 'Media baru berhasil ditambahkan ke dalam katalog FlipPlay.'])
             ->response()
@@ -84,32 +84,38 @@ class MediaController extends Controller
     }
 
     /**
-     * Menampilkan detail satu media beserta pengguna yang memasukkannya ke koleksi.
-     * Menerapkan Route Model Binding dan Eager Loading relasi 'users' (whenLoaded).
-     * 
+     * Menampilkan detail satu media beserta info creator dan daftar pengguna yang mengoleksinya (Public Route).
+     *
      * HTTP Status: 200 OK
      */
     public function show(Media $media): MediaResource
     {
-        // Eager load relasi Many-to-Many 'users' untuk menghindari N+1 query problem
-        $media->load('users');
+        // Eager Loading relasi creator dan users
+        $media->load(['creator', 'users']);
 
-        // Kembalikan data media lengkap dengan pengguna yang mengoleksinya
         return new MediaResource($media);
     }
 
     /**
-     * Memperbarui data media berdasarkan ID.
-     * Menggunakan UpdateMediaRequest untuk validasi input pembaruan.
-     * 
+     * Memperbarui data media beserta opsional mengganti file thumbnail (Khusus role creator).
+     *
      * HTTP Status: 200 OK
      */
     public function update(UpdateMediaRequest $request, Media $media): JsonResponse
     {
-        // Perbarui atribut media dengan data yang telah lolos validasi
-        $media->update($request->validated());
+        $data = Arr::except($request->validated(), ['thumbnail']);
 
-        // Kembalikan response resource dengan status HTTP 200 (OK)
+        if ($request->hasFile('thumbnail')) {
+            if ($media->thumbnail_path && Storage::disk('public')->exists($media->thumbnail_path)) {
+                Storage::disk('public')->delete($media->thumbnail_path);
+            }
+
+            $data['thumbnail_path'] = $request->file('thumbnail')->store('thumbnails', 'public');
+        }
+
+        $media->update($data);
+        $media->load('creator');
+
         return (new MediaResource($media))
             ->additional(['message' => "Data media '{$media->title}' berhasil diperbarui."])
             ->response()
@@ -117,19 +123,20 @@ class MediaController extends Controller
     }
 
     /**
-     * Menghapus media dari katalog FlipPlay berdasarkan ID.
-     * 
+     * Menghapus data media dari katalog FlipPlay beserta file thumbnail-nya (Khusus role creator).
+     *
      * HTTP Status: 200 OK
      */
     public function destroy(Media $media): JsonResponse
     {
-        // Simpan judul untuk keperluan pesan konfirmasi
         $mediaTitle = $media->title;
 
-        // Hapus rekaman data media dari database
+        if ($media->thumbnail_path && Storage::disk('public')->exists($media->thumbnail_path)) {
+            Storage::disk('public')->delete($media->thumbnail_path);
+        }
+
         $media->delete();
 
-        // Kembalikan konfirmasi penghapusan dengan status HTTP 200
         return response()->json([
             'message' => "Media '{$mediaTitle}' berhasil dihapus secara permanen dari sistem FlipPlay.",
         ], 200);

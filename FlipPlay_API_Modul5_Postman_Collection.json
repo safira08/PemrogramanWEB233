@@ -1,0 +1,700 @@
+{
+	"info": {
+		"_postman_id": "flipplay-rest-api-modul5",
+		"name": "FlipPlay REST API - Modul 5 (JWT, RBAC, Creator Studio & Upload)",
+		"description": "Koleksi Postman lengkap untuk Demo Modul 5 FlipPlay (melanjutkan Modul 4). Dilengkapi auto-save token JWT pada request Login User dan Login Creator sehingga langsung siap uji untuk skenario Happy Path (200/201) dan Failure Path (401/403/404/409/422).",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"variable": [
+		{
+			"key": "base_url",
+			"value": "http://127.0.0.1:8000/api",
+			"type": "string"
+		},
+		{
+			"key": "user_token",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "creator_token",
+			"value": "",
+			"type": "string"
+		}
+	],
+	"item": [
+		{
+			"name": "1. PUBLIC (Tanpa Token JWT)",
+			"item": [
+				{
+					"name": "POST Register Pengguna Baru (201 Created - Role Default user)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{ "key": "Accept", "value": "application/json" },
+							{ "key": "Content-Type", "value": "application/json" }
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"name\": \"Rina Kartika\",\n    \"email\": \"rina@flipplay.test\",\n    \"password\": \"password123\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/auth/register",
+							"host": ["{{base_url}}"],
+							"path": ["auth", "register"]
+						},
+						"description": "Mendaftarkan akun FlipPlay baru. Role otomatis bernilai 'user' sesuai aturan RBAC."
+					}
+				},
+				{
+					"name": "POST Register - Uji Keamanan Injeksi Role Creator (Tetap Jadi user)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{ "key": "Accept", "value": "application/json" },
+							{ "key": "Content-Type", "value": "application/json" }
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"name\": \"Budi Coba Creator\",\n    \"email\": \"budi@flipplay.test\",\n    \"password\": \"password123\",\n    \"role\": \"creator\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/auth/register",
+							"host": ["{{base_url}}"],
+							"path": ["auth", "register"]
+						},
+						"description": "Membuktikan keamanan RBAC: meski body mengirim \"role\": \"creator\", sistem mengabaikannya dan tetap menyimpan role sebagai 'user'."
+					}
+				},
+				{
+					"name": "POST Register - Gagal Email Duplikat (422 Unprocessable)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{ "key": "Accept", "value": "application/json" },
+							{ "key": "Content-Type", "value": "application/json" }
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"name\": \"Ahmad Duplikat\",\n    \"email\": \"ahmad@flipplay.test\",\n    \"password\": \"password123\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/auth/register",
+							"host": ["{{base_url}}"],
+							"path": ["auth", "register"]
+						},
+						"description": "Skenario gagal: email sudah terdaftar di FlipPlay (HTTP 422)."
+					}
+				},
+				{
+					"name": "GET Katalog Semua Media Publik (200 OK)",
+					"request": {
+						"method": "GET",
+						"header": [
+							{ "key": "Accept", "value": "application/json" }
+						],
+						"url": {
+							"raw": "{{base_url}}/media",
+							"host": ["{{base_url}}"],
+							"path": ["media"]
+						},
+						"description": "Public route: siapa saja dapat melihat katalog anime, drama, manga, dan light novel tanpa login."
+					}
+				},
+				{
+					"name": "GET Cari Media Publik berdasarkan Judul (200 OK)",
+					"request": {
+						"method": "GET",
+						"header": [
+							{ "key": "Accept", "value": "application/json" }
+						],
+						"url": {
+							"raw": "{{base_url}}/media?title=Attack",
+							"host": ["{{base_url}}"],
+							"path": ["media"],
+							"query": [
+								{ "key": "title", "value": "Attack" }
+							]
+						},
+						"description": "Public route: filter katalog media berdasarkan judul."
+					}
+				},
+				{
+					"name": "GET Detail Satu Media Publik (200 OK)",
+					"request": {
+						"method": "GET",
+						"header": [
+							{ "key": "Accept", "value": "application/json" }
+						],
+						"url": {
+							"raw": "{{base_url}}/media/1",
+							"host": ["{{base_url}}"],
+							"path": ["media", "1"]
+						},
+						"description": "Public route: melihat detail media Attack on Titan beserta creator dan pengguna yang mengoleksinya."
+					}
+				},
+				{
+					"name": "GET Akses /auth/me Tanpa Token - Gagal (401 Unauthorized)",
+					"request": {
+						"method": "GET",
+						"header": [
+							{ "key": "Accept", "value": "application/json" }
+						],
+						"url": {
+							"raw": "{{base_url}}/auth/me",
+							"host": ["{{base_url}}"],
+							"path": ["auth", "me"]
+						},
+						"description": "Skenario gagal middleware auth:api: mengakses protected route tanpa Bearer token ditolak 401."
+					}
+				},
+				{
+					"name": "GET Akses Creator Studio Tanpa Token - Gagal (401 Unauthorized)",
+					"request": {
+						"method": "GET",
+						"header": [
+							{ "key": "Accept", "value": "application/json" }
+						],
+						"url": {
+							"raw": "{{base_url}}/creator-studio/media",
+							"host": ["{{base_url}}"],
+							"path": ["creator-studio", "media"]
+						},
+						"description": "Skenario gagal middleware auth:api: mengakses Creator Studio tanpa token ditolak 401."
+					}
+				}
+			]
+		},
+		{
+			"name": "2. ROLE USER (Pengguna Biasa)",
+			"item": [
+				{
+					"name": "POST Login User (ahmad@flipplay.test) - Auto Simpan Token",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"if (pm.response.code === 200) {",
+									"    const res = pm.response.json();",
+									"    if (res.token) {",
+									"        pm.collectionVariables.set('user_token', res.token);",
+									"    }",
+									"}"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{ "key": "Accept", "value": "application/json" },
+							{ "key": "Content-Type", "value": "application/json" }
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"email\": \"ahmad@flipplay.test\",\n    \"password\": \"password123\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/auth/login",
+							"host": ["{{base_url}}"],
+							"path": ["auth", "login"]
+						},
+						"description": "Login akun role 'user'. Token JWT otomatis disimpan ke variabel {{user_token}}."
+					}
+				},
+				{
+					"name": "POST Login - Gagal Password Salah (401 Unauthorized)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{ "key": "Accept", "value": "application/json" },
+							{ "key": "Content-Type", "value": "application/json" }
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"email\": \"ahmad@flipplay.test\",\n    \"password\": \"password-salah\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/auth/login",
+							"host": ["{{base_url}}"],
+							"path": ["auth", "login"]
+						},
+						"description": "Skenario gagal login dengan password salah (HTTP 401)."
+					}
+				},
+				{
+					"name": "GET Profil User Login /auth/me (200 OK)",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{ "key": "token", "value": "{{user_token}}", "type": "string" }
+							]
+						},
+						"method": "GET",
+						"header": [
+							{ "key": "Accept", "value": "application/json" }
+						],
+						"url": {
+							"raw": "{{base_url}}/auth/me",
+							"host": ["{{base_url}}"],
+							"path": ["auth", "me"]
+						},
+						"description": "Menampilkan profil akun user yang sedang login menggunakan Bearer Token JWT."
+					}
+				},
+				{
+					"name": "GET Koleksi Media Ahmad (200 OK)",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{ "key": "token", "value": "{{user_token}}", "type": "string" }
+							]
+						},
+						"method": "GET",
+						"header": [
+							{ "key": "Accept", "value": "application/json" }
+						],
+						"url": {
+							"raw": "{{base_url}}/users/3/collections",
+							"host": ["{{base_url}}"],
+							"path": ["users", "3", "collections"]
+						},
+						"description": "Protected route: menampilkan koleksi media Ahmad Fauzi (ID 3 karena ID 1 & 2 adalah akun Creator dari CreatorSeeder)."
+					}
+				},
+				{
+					"name": "POST Tambah Drama Moving ke Koleksi Ahmad (201 Created)",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{ "key": "token", "value": "{{user_token}}", "type": "string" }
+							]
+						},
+						"method": "POST",
+						"header": [
+							{ "key": "Accept", "value": "application/json" },
+							{ "key": "Content-Type", "value": "application/json" }
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"media_id\": 2,\n    \"notes\": \"Tertarik nonton drama Moving karena banyak direkomendasikan\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/users/3/collections",
+							"host": ["{{base_url}}"],
+							"path": ["users", "3", "collections"]
+						},
+						"description": "Custom action attach() pada protected route."
+					}
+				},
+				{
+					"name": "POST Tambah Media Duplikat ke Koleksi - Gagal (409 Conflict)",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{ "key": "token", "value": "{{user_token}}", "type": "string" }
+							]
+						},
+						"method": "POST",
+						"header": [
+							{ "key": "Accept", "value": "application/json" },
+							{ "key": "Content-Type", "value": "application/json" }
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"media_id\": 1,\n    \"notes\": \"Coba masukkan Attack on Titan dua kali\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/users/3/collections",
+							"host": ["{{base_url}}"],
+							"path": ["users", "3", "collections"]
+						},
+						"description": "Skenario gagal duplikasi media di koleksi user (HTTP 409 Conflict)."
+					}
+				},
+				{
+					"name": "DELETE Hapus One Piece dari Koleksi Ahmad (200 OK)",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{ "key": "token", "value": "{{user_token}}", "type": "string" }
+							]
+						},
+						"method": "DELETE",
+						"header": [
+							{ "key": "Accept", "value": "application/json" }
+						],
+						"url": {
+							"raw": "{{base_url}}/users/3/collections/3",
+							"host": ["{{base_url}}"],
+							"path": ["users", "3", "collections", "3"]
+						},
+						"description": "Custom action detach() menghapus manga One Piece dari koleksi Ahmad."
+					}
+				},
+				{
+					"name": "GET Coba Masuk Creator Studio sbg User - Ditolak (403 Forbidden)",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{ "key": "token", "value": "{{user_token}}", "type": "string" }
+							]
+						},
+						"method": "GET",
+						"header": [
+							{ "key": "Accept", "value": "application/json" }
+						],
+						"url": {
+							"raw": "{{base_url}}/creator-studio/media",
+							"host": ["{{base_url}}"],
+							"path": ["creator-studio", "media"]
+						},
+						"description": "Pengujian RBAC: user sudah login (token valid), tetapi role='user' bukan 'creator' -> ditolak middleware CheckRole dengan HTTP 403 Forbidden."
+					}
+				},
+				{
+					"name": "POST Coba Tambah Konten Creator Studio sbg User - Ditolak (403 Forbidden)",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{ "key": "token", "value": "{{user_token}}", "type": "string" }
+							]
+						},
+						"method": "POST",
+						"header": [
+							{ "key": "Accept", "value": "application/json" },
+							{ "key": "Content-Type", "value": "application/json" }
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"title\": \"Frieren: Beyond Journey End\",\n    \"type\": \"anime\",\n    \"genre\": \"Adventure / Fantasy\",\n    \"release_year\": 2023,\n    \"duration\": 24\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/creator-studio/media",
+							"host": ["{{base_url}}"],
+							"path": ["creator-studio", "media"]
+						},
+						"description": "Pengujian RBAC: role 'user' dilarang menambah konten di Creator Studio (HTTP 403 Forbidden)."
+					}
+				},
+				{
+					"name": "POST Logout User (200 OK - Matikan Token JWT)",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{ "key": "token", "value": "{{user_token}}", "type": "string" }
+							]
+						},
+						"method": "POST",
+						"header": [
+							{ "key": "Accept", "value": "application/json" }
+						],
+						"url": {
+							"raw": "{{base_url}}/auth/logout",
+							"host": ["{{base_url}}"],
+							"path": ["auth", "logout"]
+						},
+						"description": "Mematikan (blacklist) token JWT milik user."
+					}
+				},
+				{
+					"name": "GET Cek /auth/me Pakai Token Setelah Logout - Gagal (401 Unauthorized)",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{ "key": "token", "value": "{{user_token}}", "type": "string" }
+							]
+						},
+						"method": "GET",
+						"header": [
+							{ "key": "Accept", "value": "application/json" }
+						],
+						"url": {
+							"raw": "{{base_url}}/auth/me",
+							"host": ["{{base_url}}"],
+							"path": ["auth", "me"]
+						},
+						"description": "Membuktikan ketentuan Modul 5: token yang sudah di-logout masuk blacklist dan tidak dapat dipakai lagi (HTTP 401)."
+					}
+				}
+			]
+		},
+		{
+			"name": "3. ROLE CREATOR (Creator Studio & File Upload)",
+			"item": [
+				{
+					"name": "POST Login Creator (creator@flipplay.test) - Auto Simpan Token",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"if (pm.response.code === 200) {",
+									"    const res = pm.response.json();",
+									"    if (res.token) {",
+									"        pm.collectionVariables.set('creator_token', res.token);",
+									"    }",
+									"}"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{ "key": "Accept", "value": "application/json" },
+							{ "key": "Content-Type", "value": "application/json" }
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"email\": \"creator@flipplay.test\",\n    \"password\": \"password123\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/auth/login",
+							"host": ["{{base_url}}"],
+							"path": ["auth", "login"]
+						},
+						"description": "Login akun role 'creator' yang dibuat melalui CreatorSeeder. Token JWT otomatis disimpan ke variabel {{creator_token}}."
+					}
+				},
+				{
+					"name": "GET Profil Creator /auth/me (200 OK)",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{ "key": "token", "value": "{{creator_token}}", "type": "string" }
+							]
+						},
+						"method": "GET",
+						"header": [
+							{ "key": "Accept", "value": "application/json" }
+						],
+						"url": {
+							"raw": "{{base_url}}/auth/me",
+							"host": ["{{base_url}}"],
+							"path": ["auth", "me"]
+						},
+						"description": "Menampilkan profil akun creator yang sedang login (role: creator)."
+					}
+				},
+				{
+					"name": "GET Daftar Konten di Creator Studio (200 OK)",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{ "key": "token", "value": "{{creator_token}}", "type": "string" }
+							]
+						},
+						"method": "GET",
+						"header": [
+							{ "key": "Accept", "value": "application/json" }
+						],
+						"url": {
+							"raw": "{{base_url}}/creator-studio/media",
+							"host": ["{{base_url}}"],
+							"path": ["creator-studio", "media"]
+						},
+						"description": "Menampilkan seluruh konten FlipPlay beserta info creator dan jumlah kolektornya (khusus role creator)."
+					}
+				},
+				{
+					"name": "GET Detail Konten di Creator Studio (200 OK)",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{ "key": "token", "value": "{{creator_token}}", "type": "string" }
+							]
+						},
+						"method": "GET",
+						"header": [
+							{ "key": "Accept", "value": "application/json" }
+						],
+						"url": {
+							"raw": "{{base_url}}/creator-studio/media/1",
+							"host": ["{{base_url}}"],
+							"path": ["creator-studio", "media", "1"]
+						},
+						"description": "Menampilkan detail konten ID 1 di Creator Studio."
+					}
+				},
+				{
+					"name": "POST Tambah Konten + Upload Thumbnail (form-data - 201 Created)",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{ "key": "token", "value": "{{creator_token}}", "type": "string" }
+							]
+						},
+						"method": "POST",
+						"header": [
+							{ "key": "Accept", "value": "application/json" }
+						],
+						"body": {
+							"mode": "formdata",
+							"formdata": [
+								{ "key": "title", "value": "Jujutsu Kaisen", "type": "text" },
+								{ "key": "type", "value": "anime", "type": "text" },
+								{ "key": "genre", "value": "Action / Supernatural", "type": "text" },
+								{ "key": "release_year", "value": "2020", "type": "text" },
+								{ "key": "duration", "value": "24", "type": "text" },
+								{ "key": "description", "value": "Yuji Itadori bergabung dengan sekolah penyihir Jujutsu untuk memusnahkan kutukan berbahaya.", "type": "text" },
+								{ "key": "thumbnail", "type": "file", "src": "", "description": "Pilih file gambar jpg/jpeg/png/webp (maks 10 MB) dari komputer Anda!" }
+							]
+						},
+						"url": {
+							"raw": "{{base_url}}/creator-studio/media",
+							"host": ["{{base_url}}"],
+							"path": ["creator-studio", "media"]
+						},
+						"description": "PENTING: Di tab Body -> form-data, pilih file gambar (.jpg/.png/.webp) pada key 'thumbnail', lalu klik Send! Respons akan mengembalikan thumbnail_url yang bisa langsung dibuka di browser."
+					}
+				},
+				{
+					"name": "POST Tambah Konten - Gagal Judul Kosong / File Invalid (422)",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{ "key": "token", "value": "{{creator_token}}", "type": "string" }
+							]
+						},
+						"method": "POST",
+						"header": [
+							{ "key": "Accept", "value": "application/json" }
+						],
+						"body": {
+							"mode": "formdata",
+							"formdata": [
+								{ "key": "title", "value": "", "type": "text" },
+								{ "key": "type", "value": "film-salah", "type": "text" },
+								{ "key": "genre", "value": "Action", "type": "text" },
+								{ "key": "thumbnail", "type": "file", "src": "", "description": "Opsional: pilih file bukan gambar (misal .pdf/.txt) untuk uji validasi mimes!" }
+							]
+						},
+						"url": {
+							"raw": "{{base_url}}/creator-studio/media",
+							"host": ["{{base_url}}"],
+							"path": ["creator-studio", "media"]
+						},
+						"description": "Skenario gagal validasi Form Request: judul kosong, tipe media tidak valid, atau file bukan gambar (HTTP 422)."
+					}
+				},
+				{
+					"name": "POST Update Konten + Ganti Thumbnail (_method=PATCH - 200 OK)",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{ "key": "token", "value": "{{creator_token}}", "type": "string" }
+							]
+						},
+						"method": "POST",
+						"header": [
+							{ "key": "Accept", "value": "application/json" }
+						],
+						"body": {
+							"mode": "formdata",
+							"formdata": [
+								{ "key": "_method", "value": "PATCH", "type": "text", "description": "Method spoofing Laravel agar PATCH bisa mengirim multipart/form-data file upload" },
+								{ "key": "title", "value": "Attack on Titan: The Final Season", "type": "text" },
+								{ "key": "genre", "value": "Action / Dark Fantasy / Drama", "type": "text" },
+								{ "key": "thumbnail", "type": "file", "src": "", "description": "Pilih file gambar baru untuk menguji update thumbnail di Creator Studio" }
+							]
+						},
+						"url": {
+							"raw": "{{base_url}}/creator-studio/media/1",
+							"host": ["{{base_url}}"],
+							"path": ["creator-studio", "media", "1"]
+						},
+						"description": "Memperbarui konten beserta file thumbnail menggunakan POST + _method=PATCH (standar Laravel untuk multipart/form-data update)."
+					}
+				},
+				{
+					"name": "PATCH Update Konten JSON Saja (200 OK)",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{ "key": "token", "value": "{{creator_token}}", "type": "string" }
+							]
+						},
+						"method": "PATCH",
+						"header": [
+							{ "key": "Accept", "value": "application/json" },
+							{ "key": "Content-Type", "value": "application/json" }
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"genre\": \"Action / Dark Fantasy\",\n    \"duration\": 25\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/creator-studio/media/1",
+							"host": ["{{base_url}}"],
+							"path": ["creator-studio", "media", "1"]
+						},
+						"description": "Update sebagian field konten tanpa mengganti thumbnail menggunakan PATCH raw JSON."
+					}
+				},
+				{
+					"name": "DELETE Hapus Konten di Creator Studio (200 OK)",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{ "key": "token", "value": "{{creator_token}}", "type": "string" }
+							]
+						},
+						"method": "DELETE",
+						"header": [
+							{ "key": "Accept", "value": "application/json" }
+						],
+						"url": {
+							"raw": "{{base_url}}/creator-studio/media/4",
+							"host": ["{{base_url}}"],
+							"path": ["creator-studio", "media", "4"]
+						},
+						"description": "Menghapus konten Solo Leveling (ID 4) dari Creator Studio sekaligus membersihkan file thumbnail-nya di storage."
+					}
+				},
+				{
+					"name": "POST Logout Creator (200 OK)",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{ "key": "token", "value": "{{creator_token}}", "type": "string" }
+							]
+						},
+						"method": "POST",
+						"header": [
+							{ "key": "Accept", "value": "application/json" }
+						],
+						"url": {
+							"raw": "{{base_url}}/auth/logout",
+							"host": ["{{base_url}}"],
+							"path": ["auth", "logout"]
+						},
+						"description": "Mematikan (blacklist) token JWT milik creator."
+					}
+				}
+			]
+		}
+	]
+}
