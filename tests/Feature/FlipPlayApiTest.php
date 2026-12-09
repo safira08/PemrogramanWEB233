@@ -381,4 +381,17 @@ class FlipPlayApiTest extends TestCase
         $this->assertDatabaseMissing('media', ['id' => $mediaId]);
         Storage::disk('public')->assertMissing($newPath);
     }
+
+    // =========================================================================
+    // 5. HALAMAN WEB BLADE KATALOG FLIPPLAY (BAB 5.2 MODUL 5)
+    // =========================================================================
+
+    public function test_web_blade_media_catalog_page_renders_successfully(): void
+    {
+        $this->get('/media')
+            ->assertStatus(200)
+            ->assertSee('Daftar Katalog Media FlipPlay')
+            ->assertSee('Attack on Titan')
+            ->assertSee('FlipPlay Official Creator');
+    }
 }
