@@ -43,9 +43,7 @@ class User extends Authenticatable implements JWTSubject
         ];
     }
 
-    /**
-     * Mengembalikan primary key pengguna yang disimpan di klaim 'sub' pada payload JWT.
-     */
+   //payload
     public function getJWTIdentifier(): mixed
     {
         return $this->getKey();

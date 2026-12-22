@@ -29,7 +29,7 @@ class CheckRole
     {
         $user = auth('api')->user();
 
-        // Jika pengguna belum terautentikasi, tolak dengan 401 Unauthorized
+        // otorasi Jika pengguna belum terautentikasi, tolak dengan 401 Unauthorized
         if (! $user) {
             return response()->json([
                 'message' => 'Unauthenticated.',

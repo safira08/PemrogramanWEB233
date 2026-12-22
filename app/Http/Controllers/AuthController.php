@@ -43,16 +43,12 @@ class AuthController extends Controller
         ], 201);
     }
 
-    /**
-     * Memverifikasi kredensial pengguna dan menghasilkan token JWT (Public Route).
-     *
-     * HTTP Status: 200 OK (jika valid) / 401 Unauthorized (jika email atau password salah)
-     */
+    
     public function login(LoginRequest $request): JsonResponse
     {
+        //Autentikasi
         $credentials = $request->only('email', 'password');
 
-        // Mencoba autentikasi menggunakan guard 'api' ber-driver JWT
         $token = auth('api')->attempt($credentials);
 
         if (! $token) {
@@ -73,11 +69,7 @@ class AuthController extends Controller
         ], 200);
     }
 
-    /**
-     * Mengambil profil pengguna yang sedang terautentikasi (Protected Route - auth:api).
-     *
-     * HTTP Status: 200 OK
-     */
+
     public function me(): JsonResponse
     {
         /** @var User $user */
@@ -90,12 +82,7 @@ class AuthController extends Controller
         ], 200);
     }
 
-    /**
-     * Mengakhiri sesi dan memasukkan token JWT ke blacklist (Protected Route - auth:api).
-     * Setelah logout, token yang sama tidak dapat digunakan lagi untuk mengakses endpoint protected.
-     *
-     * HTTP Status: 200 OK
-     */
+
     public function logout(): JsonResponse
     {
         // Mematikan / invalidate token JWT yang sedang aktif
