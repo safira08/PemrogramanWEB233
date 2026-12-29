@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login — FlipPlay</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="bg-zinc-950 text-zinc-100 flex flex-col min-h-screen">
+    <header class="sticky top-0 z-40 bg-zinc-950/90 backdrop-blur border-b border-zinc-800">
+        <nav class="max-w-7xl mx-auto px-5 py-3.5 flex flex-wrap items-center justify-between gap-4">
+            <a href="index.html" class="flex items-center gap-2.5 text-lg font-extrabold tracking-tight text-white font-display">
+                <span class="w-8 h-8 rounded-md bg-rose-600 text-white text-sm font-black inline-flex items-center justify-center">FP</span>
+                <span>FlipPlay</span>
+            </a>
+            <button type="button" id="nav-toggle-btn" class="md:hidden btn btn-secondary btn-sm" aria-label="Toggle Menu" aria-expanded="false">
+                Menu &#9776;
+            </button>
+            <div id="nav-menu" class="hidden md:flex w-full md:w-auto flex-col md:flex-row md:items-center gap-2 pt-2 md:pt-0">
+                <a href="index.html" class="nav-link">Beranda</a>
+                <a href="login.html" class="nav-link active">Login</a>
+                <a href="register.html" class="nav-link">Register</a>
+            </div>
+        </nav>
+    </header>
+
+    <main class="auth-backdrop flex-1 flex items-center justify-center px-4 py-12">
+        <section class="w-full max-w-md bg-zinc-900 border border-zinc-800 rounded-xl p-7 shadow-2xl">
+            <h1 class="text-2xl font-bold text-white mb-1">Masuk ke FlipPlay</h1>
+            <p class="text-sm text-zinc-400 mb-6">Gunakan akun <strong class="text-zinc-200">user</strong> atau <strong class="text-zinc-200">creator</strong> Anda.</p>
+
+            <div id="auth-banner" class="alert hidden"></div>
+
+            <form id="login-form" novalidate class="space-y-4">
+                <div>
+                    <label for="email" class="block text-xs font-medium text-zinc-300 mb-1.5">Email</label>
+                    <input type="email" id="email" name="email" class="form-input" placeholder="nama@flipplay.test" required>
+                    <span id="error-email" class="field-error"></span>
+                </div>
+
+                <div>
+                    <label for="password" class="block text-xs font-medium text-zinc-300 mb-1.5">Password</label>
+                    <input type="password" id="password" name="password" class="form-input" placeholder="Masukkan password" required>
+                    <span id="error-password" class="field-error"></span>
+                </div>
+
+                <button type="submit" id="login-submit-btn" class="btn btn-primary btn-block py-2.5">
+                    Masuk
+                </button>
+            </form>
+
+            <p class="mt-5 text-sm text-center text-zinc-400">
+                Belum punya akun? <a href="register.html" class="text-rose-400 hover:underline font-medium">Daftar sekarang</a>
+            </p>
+
+            <div class="mt-6 pt-5 border-t border-zinc-800">
+                <div class="grid grid-cols-2 gap-2.5">
+                    <button type="button" id="fill-user-btn" class="btn btn-secondary btn-sm">
+                        Akun User
+                    </button>
+                    <button type="button" id="fill-creator-btn" class="btn btn-secondary btn-sm">
+                        Akun Creator
+                    </button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="border-t border-zinc-800 bg-zinc-950 py-5 px-5 text-center text-xs text-zinc-500">
+        &copy; 2026 FlipPlay — Anime, Drama, Manga &amp; Light Novel
+    </footer>
+
+    <script src="js/config.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/auth.js"></script>
+</body>
+</html>

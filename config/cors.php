@@ -7,11 +7,10 @@ return [
     | Cross-Origin Resource Sharing (CORS) Configuration
     |--------------------------------------------------------------------------
     |
-    | Here you may configure your settings for cross-origin resource sharing
-    | or "CORS". This determines what cross-origin operations may execute
-    | in web browsers. You are free to adjust these settings as needed.
-    |
-    | To learn more: https://developer.mozilla.org/en-US/docs/Web/HTTP/CORS
+    | Mengatur origin frontend mana saja yang diizinkan mengakses REST API FlipPlay.
+    | - Lokal: default '*' mengizinkan Live Server (127.0.0.1:5500), Vite (localhost:5173), dll.
+    | - Production: isi variabel env CORS_ALLOWED_ORIGINS dengan domain frontend (misal *.vercel.app).
+    | - supports_credentials wajib false untuk autentikasi JWT (token dikirim via header Authorization).
     |
     */
 
@@ -19,7 +18,7 @@ return [
 
     'allowed_methods' => ['*'],
 
-    'allowed_origins' => ['*'],
+    'allowed_origins' => array_map('trim', explode(',', (string) env('CORS_ALLOWED_ORIGINS', '*'))),
 
     'allowed_origins_patterns' => [],
 
